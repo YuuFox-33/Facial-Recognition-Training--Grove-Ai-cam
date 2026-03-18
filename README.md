@@ -44,12 +44,13 @@ A face must remain stable in frame for `TEMPORAL_TIME` (default: 0.3s) before a 
 
 | Parameter | Default | Description |
 |---|---|---|
+| `--target-accuracy` | 0.80 | Stop learning when leave-one-out accuracy reaches this |
 | `RECOG_THRESHOLD` | 0.45 | Distance threshold for display label |
 | `LEARN_THRESHOLD` | 0.42 | Distance threshold for learning |
-| `TEMPORAL_TIME` | 0.3s | Stability window before capture |
+| `TEMPORAL_TIME` | 0.4s | Stability window before capture |
 | `CONSENSUS_RATIO` | 0.40 | Minimum vote ratio for consensus learning |
 | `BOOTSTRAP_MIN` | 10 | Encodings before consensus activates |
-| `MAX_SESSION_LEARN` | 20 | Auto-stop after this many learned frames |
+| `MAX_SESSION` | 100 | Hard safety cap on frames per session |
 
 ---
 
@@ -59,51 +60,73 @@ A face must remain stable in frame for `TEMPORAL_TIME` (default: 0.3s) before a 
 pip install face_recognition opencv-python numpy
 ```
 
-### Bootstrap a new face
+### Train a new identity
 
 ```bash
-python quick_learn.py
+python learn.py --name alice
 ```
 
-Sit in front of the camera. The system will automatically capture frames as it recognises you. Learning stops at `MAX_SESSION_LEARN` frames per session.
+Sit in front of the camera. The system bootstraps freely for the first 10 frames, then switches to consensus mode. Learning stops automatically once accuracy exceeds 80%.
 
-### Run recognition only
+### Train with a custom accuracy target
 
 ```bash
-python test_only.py
+python learn.py --name alice --target-accuracy 0.90
 ```
 
-### Continuous learning with temporal tracking
+### Run recognition only (no learning)
 
 ```bash
-python recognize_temporal_learn.py
+python learn.py --name alice --recognize-only
 ```
+
+### Train multiple people (separate sessions, no mixing)
+
+```bash
+python learn.py --name alice   # train alice
+python learn.py --name bob     # train bob — stored separately, can't be confused
+```
+
+Both identities are recognised simultaneously once trained. Each person's encodings live in their own `encodings_{name}.npy` file.
+
+---
+
+## Accuracy
+
+After each captured frame, the system runs **leave-one-out cross-validation** on the current encoding pool:
+
+1. Hold out one encoding
+2. Check if the remaining encodings self-recognise it (intra-class)
+3. Check that no other identity's encodings are closer (inter-class separation)
+4. Repeat for all encodings → accuracy = fraction correct
+
+Learning stops when this score exceeds `--target-accuracy`.
 
 ---
 
 ## Files
 
 ```
-├── quick_learn.py                # Bootstrap-aware session learning
-├── recognize_temporal_learn.py   # Continuous recognition + learning
-├── test_only.py                  # Recognition without learning
-├── encodings.npy                 # Saved face encodings (generated)
-└── names.npy                     # Corresponding identity labels (generated)
+├── learn.py                      # Unified learning + recognition (replaces all below)
+├── quick_learn.py                # Legacy: bootstrap-aware session learning
+├── recognize_temporal_learn.py   # Legacy: continuous recognition + learning
+├── test_only.py                  # Legacy: recognition without learning
+├── encodings_{name}.npy          # Per-identity encodings (generated)
+└── faces/{name}/                 # Captured training frames (generated)
 ```
 
 ---
 
 ## Limitations & Known Issues
 
-- Single-identity trained (currently hardcoded to `"yuu"` target — generalise for multi-person use)
 - No anti-spoofing (photo attacks not defended against)
-- Encoding drift possible over very long sessions without periodic validation
+- Encoding drift possible over very long sessions without periodic re-validation
 
 ---
 
 ## Roadmap
 
-- [ ] Multi-person support
+- [x] Multi-person support
 - [ ] Anti-spoofing layer (liveness detection)
 - [ ] Grove AI Cam edge inference integration (on-device)
 - [ ] Integration with MIKA as an identity verification module
