@@ -3,13 +3,19 @@ import cv2
 import numpy as np
 import os
 import time
+import argparse
+
+parser = argparse.ArgumentParser(description="Quick bootstrap-aware face learning")
+parser.add_argument("--name", required=True, help="Identity name to learn (e.g. yuu, alice)")
+args = parser.parse_args()
+
+TARGET = args.name
+SAVE_DIR = f"faces/{TARGET}"
 
 # ===================== LOAD EXISTING DATA =====================
-known_encodings = list(np.load("encodings.npy", allow_pickle=True))
-known_names = list(np.load("names.npy", allow_pickle=True))
+known_encodings = list(np.load("encodings.npy", allow_pickle=True)) if os.path.exists("encodings.npy") else []
+known_names = list(np.load("names.npy", allow_pickle=True)) if os.path.exists("names.npy") else []
 
-TARGET = "yuu"
-SAVE_DIR = "faces/yuu"
 os.makedirs(SAVE_DIR, exist_ok=True)
 
 # ===================== QUICK TEST PARAMETERS =====================
@@ -56,7 +62,7 @@ while True:
             consensus_state = "CONSENSUS"
 
         # Display label only (not used for learning)
-        name = "Yuu?" if best_dist < RECOG_THRESHOLD else "Unknown"
+        name = f"{TARGET}?" if best_dist < RECOG_THRESHOLD else "Unknown"
         color = (0, 255, 0) if best_dist < RECOG_THRESHOLD else (0, 0, 255)
 
         # ===== LEARNING LOGIC =====

@@ -1,6 +1,15 @@
 import face_recognition
 import cv2
 import numpy as np
+import os
+import argparse
+
+parser = argparse.ArgumentParser(description="Face recognition test mode (no learning)")
+parser.add_argument("--name", default=None, help="Optional: filter display to only show this identity")
+args = parser.parse_args()
+
+if not os.path.exists("encodings.npy") or not os.path.exists("names.npy"):
+    raise FileNotFoundError("No encodings found. Run quick_learn.py or recognize_temporal_learn.py first.")
 
 known_encodings = list(np.load("encodings.npy", allow_pickle=True))
 known_names = list(np.load("names.npy", allow_pickle=True))

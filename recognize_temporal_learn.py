@@ -3,13 +3,19 @@ import cv2
 import numpy as np
 import os
 import time
+import argparse
+
+parser = argparse.ArgumentParser(description="Temporal face recognition with continuous learning")
+parser.add_argument("--name", required=True, help="Identity name to learn (e.g. yuu, alice)")
+args = parser.parse_args()
+
+TARGET = args.name
+SAVE_DIR = f"faces/{TARGET}"
 
 # Load known data
-known_encodings = list(np.load("encodings.npy", allow_pickle=True))
-known_names = list(np.load("names.npy", allow_pickle=True))
+known_encodings = list(np.load("encodings.npy", allow_pickle=True)) if os.path.exists("encodings.npy") else []
+known_names = list(np.load("names.npy", allow_pickle=True)) if os.path.exists("names.npy") else []
 
-TARGET = "yuu"
-SAVE_DIR = "faces/yuu"
 os.makedirs(SAVE_DIR, exist_ok=True)
 
 # Thresholds
