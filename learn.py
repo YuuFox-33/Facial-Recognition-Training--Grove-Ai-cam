@@ -48,6 +48,7 @@ CONSENSUS_RATIO = 0.40     # fraction of existing encodings that must agree
 BOOTSTRAP_MIN   = 10       # free-learning phase until this many encodings exist
 SAVE_INTERVAL   = 0.8      # minimum seconds between captures
 MAX_SESSION     = 100      # hard safety cap per session
+MIN_FOR_GOAL    = 20       # minimum encodings before accuracy gate can trigger
 
 # ==================== LOAD ====================
 
@@ -149,10 +150,22 @@ while True:
         break
 
     rgb       = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    locations = face_recognition.face_locations(rgb)
+
+    # Detect on original frame; also try horizontally flipped to catch side profiles.
+    locations = face_recognition.face_locations(rgb, number_of_times_to_upsample=1)
+    if not locations:
+        flipped   = cv2.flip(rgb, 1)
+        w         = frame.shape[1]
+        flip_locs = face_recognition.face_locations(flipped, number_of_times_to_upsample=1)
+        # Mirror bounding-box x-coordinates back to original frame space
+        locations = [(t, w - l, b, w - r) for (t, r, b, l) in flip_locs]
+
     encodings = face_recognition.face_encodings(rgb, locations)
 
-    goal_reached = current_accuracy >= TARGET_ACCURACY
+    goal_reached = (
+        len(target_encodings) >= MIN_FOR_GOAL
+        and current_accuracy >= TARGET_ACCURACY
+    )
 
     for (top, right, bottom, left), face_enc in zip(locations, encodings):
 
@@ -211,7 +224,10 @@ while True:
                         # Recompute accuracy after each new encoding
                         other_encs       = _load_other_encodings(TARGET)
                         current_accuracy = compute_accuracy(target_encodings, other_encs)
-                        goal_reached     = current_accuracy >= TARGET_ACCURACY
+                        goal_reached     = (
+                            len(target_encodings) >= MIN_FOR_GOAL
+                            and current_accuracy >= TARGET_ACCURACY
+                        )
 
                         print(
                             f"  +1 frame  encodings={len(target_encodings)}"
